@@ -31,8 +31,15 @@
 
 ```bash
 npm install
-npm start
+npm run ui        # 新界面：Rust + GPUI（ui/ 目录，默认推荐）
+npm start         # 旧界面：Electron 渲染层（保留作参考）
 ```
+
+> Rust 界面位于 `ui/`（独立 crate `omnidown`），通过 stdio JSON Lines 协议驱动
+> `src/main/backend.js`（无界面 Node 后端，复用 BT / HTTP 双引擎与持久化）。
+> 需要 Rust 工具链（`cargo`）；Node 路径可用 `OMNIDOWN_NODE` 覆盖，后端脚本可用
+> `OMNIDOWN_BACKEND` 覆盖，数据目录可用 `OMNIDOWN_USER_DATA` 覆盖。
+> 旧 Electron 界面（`src/renderer/` + `src/main/main.js`）保持不动，继续可用。
 
 > 需要 **Node.js ≥ 22**（WebTorrent 3.x 的 `engines` 要求，macOS / Windows / Linux 一致）。
 > 实际运行时应用跑在 Electron 内置的 Node 上（Electron 33 → Node 20），已验证 WebTorrent 3.x 工作正常。
@@ -138,13 +145,22 @@ src/
 │   ├── http-engine.js     # HTTP 直链引擎：多线程分块/断点续传/队列/限速
 │   ├── disk-monitor.js    # 磁盘空间监控
 │   └── speed-history.js   # 速度历史采样
+│   ├── backend.js         # 无界面 Node 后端（stdio JSON Lines 协议，供 GPUI 界面驱动）
 ├── preload/
 │   └── preload.cjs        # 安全桥接（contextBridge）
 └── renderer/
-    ├── index.html         # 界面结构
+    ├── index.html         # 旧 Electron 界面结构（保留作参考）
     ├── styles.css         # 深色玻璃拟态样式
     ├── platform.js        # 平台标记（macOS / 其他，供 CSS 区分标题栏留白）
-    └── renderer.js        # 界面逻辑
+    └── renderer.js        # 旧界面逻辑
+ui/                        # 新界面：Rust + GPUI 独立 crate
+├── Cargo.toml
+└── src/
+    ├── main.rs            # 入口：窗口、菜单、快捷键、actions
+    ├── view.rs            # 主视图：标题栏 / 侧栏 / 任务列表 / 弹窗 / 图表 / toast
+    ├── text_input.rs      # 单行输入框（EntityInputHandler + IME）
+    ├── backend.rs         # 后端进程管理与 JSON Lines 协议客户端
+    └── theme.rs           # 配色与文本格式化（对齐 styles.css / renderer.js）
 ```
 
 ## 数据存放位置

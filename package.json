@@ -16,6 +16,9 @@
   },
   "scripts": {
     "start": "electron .",
+    "ui": "cargo run --manifest-path ui/Cargo.toml",
+    "ui:build": "cargo build --manifest-path ui/Cargo.toml",
+    "backend": "node src/main/backend.js",
     "dist": "electron-builder --mac --dir",
     "dist-dmg": "electron-builder --mac",
     "dist:win": "electron-builder --win",

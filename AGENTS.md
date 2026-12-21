@@ -11,7 +11,8 @@
 - 平台：macOS / Windows / Linux，界面与功能一致，仅系统集成细节按平台适配
 - 语言：纯 JavaScript（ESM，`"type": "module"`），**无 TypeScript、无构建步骤**
 - 依赖：只有 `webtorrent` 一个运行依赖；`electron` / `electron-builder` 为开发依赖
-- 入口：`src/main/main.js`；界面：`src/renderer/index.html` + `styles.css` + `renderer.js`（无框架原生 DOM）
+- 入口：`src/main/main.js`（旧 Electron 界面，保留）；新界面：`ui/`（Rust + GPUI），由 `src/main/backend.js` 通过 stdio JSON Lines 协议驱动
+- 旧界面：`src/renderer/index.html` + `styles.css` + `renderer.js`（无框架原生 DOM）；新界面：`ui/src/{main,view,text_input,backend,theme}.rs`
 - 测试：`scripts/*.mjs`，直接 `node scripts/xxx.mjs` 运行，不用测试框架
 
 ## 修改前先读
@@ -30,7 +31,10 @@
 
 ```bash
 npm install            # 国内走 .npmrc 里的 npmmirror 镜像
-npm start              # 开发运行（electron .）
+npm run ui             # 新界面：Rust + GPUI（cargo run --manifest-path ui/Cargo.toml）
+npm run ui:build       # 编译新界面（产物 ui/target/debug/omnidown）
+npm start              # 旧界面：Electron 渲染层（electron .）
+npm run backend        # 单独运行无界面 Node 后端（stdin/stdout JSON Lines）
 
 # 改引擎后的最小验证集
 node scripts/repro-p0-p1.mjs && node scripts/repro-schedule-restart.mjs && \
@@ -57,14 +61,23 @@ src/
 │   ├── torrent-engine.js    # BT 引擎（WebTorrent 封装）：任务/做种限制/流媒体
 │   ├── http-engine.js       # HTTP 直链引擎：多线程分块/断点续传/队列/限速
 │   ├── disk-monitor.js      # 磁盘空间监控（30s 周期）
-│   └── speed-history.js     # 速度历史采样（5 档时间窗）
+│   ├── speed-history.js     # 速度历史采样（5 档时间窗）
+│   └── backend.js           # 无界面 Node 后端：stdio JSON Lines 协议（供 GPUI 界面驱动）
 ├── preload/
 │   └── preload.cjs          # contextBridge 安全桥接（唯一 .cjs，因主项目是 ESM）
 └── renderer/
-    ├── index.html           # 界面结构（含所有弹窗模板）
+    ├── index.html           # 旧 Electron 界面结构（含所有弹窗模板，保留作参考）
     ├── styles.css           # 深色主题样式（CSS 变量在 :root）
     ├── platform.js          # 平台标记（html[data-platform] / html[data-os]）
-    └── renderer.js          # 界面逻辑（无框架，原生 DOM）
+    └── renderer.js          # 旧界面逻辑（无框架，原生 DOM；新界面文案/逻辑的对照范本）
+ui/                          # 新界面：Rust + GPUI 独立 crate（package omnidown）
+├── Cargo.toml
+└── src/
+    ├── main.rs              # 入口：窗口、菜单、快捷键、actions
+    ├── view.rs              # 主视图：标题栏 / 侧栏 / 添加栏 / 任务列表 / 弹窗 / 图表 / toast
+    ├── text_input.rs        # 单行输入框（EntityInputHandler + IME + 选区/剪贴板）
+    ├── backend.rs           # 后端进程管理与 JSON Lines 协议客户端
+    └── theme.rs             # 配色与文本格式化（对齐 styles.css / renderer.js）
 scripts/                     # 测试与诊断脚本（node 直接运行）
 build/                       # 打包资源：icon.png（mac/linux）、icon.ico（win）
 ```
@@ -127,6 +140,10 @@ build/                       # 打包资源：icon.png（mac/linux）、icon.ico
 
 ### 界面与文案
 
+- 新界面（GPUI）与旧界面（Electron）共用同一套文案、配色与交互；改界面文案/配色/交互时两边同步，
+  并保持 `backend.js` 协议兼容（请求 `{id, method, params}`；响应 `{id, ok, result|error}`；事件 `event: ready|state|notice`）。
+- GPUI 的 `on_click` 只对 `.id(...)` 之后的 `Stateful<Div>` 可用；循环内的行/按钮要带唯一 id（可用 `infoHash`）。
+- GPUI 的 `KeyBinding::new` 不解析 `secondary-*`，mac 用 `cmd-*`、其他平台用 `ctrl-*`。
 - 中性场景用「链接 / 任务 / 下载」；**只有 BT 专属语境才用**「磁力 / 种子 / 做种」。
 - 复制按钮等按任务类型区分文案（HTTP → 下载链接，BT → 磁力链接）。
 - 卡住的任务要给诊断提示（`renderer.js` 的 hint 逻辑），不要删掉分档条件。

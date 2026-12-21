@@ -1,0 +1,3 @@
+[env]
+# 与 GPUI 仓库保持一致：gpui_renderer_metal 的 Metal shader 编译目标为 macOS 12.0
+MACOSX_DEPLOYMENT_TARGET = "12.0"
